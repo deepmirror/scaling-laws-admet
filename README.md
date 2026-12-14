@@ -17,7 +17,7 @@ stereochemistry).
 
 ## Two ways to use this repository
 
-**1. Recreate the figures from the post's results** (under a minute, no training):
+**1. Recreate the figures from the post's results** (about a minute, no training):
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements-figures.txt
@@ -40,8 +40,10 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt     # Python 3
 | `tables` | training pool (52,052 compounds) and held-out sets | a minute |
 | `train` | 27 Chemprop models (9 sizes x 3 seeds) | about an hour on one NVIDIA GPU; many hours on CPU |
 | `figures` | similarity to the training data, figures 1-3 | about 10 minutes |
+| `series` | figure 4: series, 63 retrains of the full model with added compounds, scoring | about 3 hours on one NVIDIA GPU (4 workers) |
 
 Steps can be run on their own with `STEPS`, e.g. `STEPS="download data tables" ./reproduce.sh` (no training).
+The `series` step is not run by default; add it with `STEPS="series" ./reproduce.sh` after the others.
 `PY=/path/to/python` chooses the interpreter. The held-out ChEMBL compounds are fixed in `data/heldout_chembl.csv`
 (InChIKey, set), so every run tests on the same compounds.
 
@@ -59,6 +61,7 @@ OUT=rerun scripts/run_multitask_pod.sh 2 1      # 3 workers; 24 GB of memory is 
 | 1 | `scripts/fig1_scaling_by_endpoint.py` | ranking error against training-set size, one panel per endpoint, one line per test set |
 | 2 | `scripts/fig2_rate_vs_similarity.py` | how fast the ranking error falls with more data, against similarity to the training data |
 | 3 | `scripts/fig3_data_needed.py` | Spearman against training-set size, extrapolated to 0.8 and 0.9 |
+| 4 | `scripts/fig4_adding_compounds.py` | ranking inside a series against the number of measured compounds added to training, by their similarity to the series |
 
 ## How the numbers are computed
 
@@ -71,7 +74,15 @@ OUT=rerun scripts/run_multitask_pod.sh 2 1      # 3 workers; 24 GB of memory is 
   log(training compounds) from 2,000 compounds on, extrapolated to Spearman 0.8 and 0.9. Read the result as an order
   of magnitude.
 
-The figure scripts can also show the error instead of the ranking error (`--metric error`: root-mean-square error
+- **Figure 4**: inside each test source, compounds are clustered by structure (Butina, Tanimoto distance 0.7); clusters
+  of 50 or more are series (54 scored). A random half of each series is its test set. Every other held-out compound is
+  assigned to the series it is most similar to and binned by that similarity; 10 to 300 per series, or all, are added to
+  the pre-2023 pool and the full model is retrained (3 seeds, 60 runs plus 3 baselines). Ranking is the Spearman
+  correlation inside a series' test half, per endpoint with 15 or more measured test compounds. The figure shows the
+  pairs that rank below 0.5 with nothing added. The test half is random, so close analogues are mostly the series' own
+  other compounds: this is the favourable case, not a forecast for compounds a team has yet to make.
+
+The scripts for figures 1-3 can also show the error instead of the ranking error (`--metric error`: root-mean-square error
 divided by the error of predicting the training-set mean).
 
 ## What is in `results/`
@@ -84,11 +95,15 @@ The output of the model runs the post used:
 - `heldout_compounds.parquet`: the held-out ChEMBL and Biogen compounds and their measured values.
 - `distances.parquet`: Tanimoto distance from each held-out compound to its nearest training compound.
 - `heldout_similarity.csv`: median similarity of each test set to the training data, per endpoint.
+- `series/` (figure 4): `compounds.parquet` (all held-out compounds with their series and role), `maxsim.npz`
+  (highest similarity of each addable compound to each series' test compounds), `purchases.parquet` and `runs.csv`
+  (which compounds each run adds), `preds/<bin>__<size>__s<seed>.npy` (predictions for the test compounds),
+  `train_log.csv`, and `cells.csv` (one row per run, series and endpoint; written by `series_score.py`).
 
 ## Layout
 
 ```
-make_figures.sh            figures 1-3 from results/
+make_figures.sh            figures 1-4 from results/
 reproduce.sh               all steps from public data
 data/heldout_chembl.csv    the held-out ChEMBL compounds
 results/                   results of the post's model runs
@@ -98,7 +113,8 @@ scripts/
   build_extra_biogen.py                                                        Biogen test set
   chem.py, endpoints.py                                                        structure standardisation, endpoint list
   run_multitask.py, run_multitask_pod.sh                                       training
-  heldout_similarity.py, morgan_distances.py, fig1-3_*.py                     figures
+  heldout_similarity.py, morgan_distances.py, fig1-3_*.py                     figures 1-3
+  series_prepare.py, series_train.py, series_score.py, fig4_*.py              figure 4
 ```
 
 `chembl_curate.py` also writes an uncurated version of each training set; it is not used here.

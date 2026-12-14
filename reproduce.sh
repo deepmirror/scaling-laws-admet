@@ -5,7 +5,8 @@
 #   results/ holds the results the post used; a new run goes to rerun/ so it does not mix with them
 #   (run_multitask.py skips every run already listed in the results folder).
 #   Set STEPS to run part of it, e.g. STEPS="data tables" (no training) or STEPS="figures".
-#   Steps: download data tables train figures
+#   Steps: download data tables train figures series
+#   "series" (figure 4) is not in the default: it retrains the full model 63 more times (about 3 GPU hours).
 #
 # Training (step "train") runs 27 Chemprop models (9 sizes x 3 seeds). On one NVIDIA GPU this took about an hour
 # (about $0.15 of rented GPU time). On a laptop CPU it takes many hours; see README.md for running it on a GPU machine.
@@ -58,5 +59,11 @@ if has figures; then
   "$PY" -I scripts/fig1_scaling_by_endpoint.py "$R"
   "$PY" -I scripts/fig2_rate_vs_similarity.py "$R"
   "$PY" -I scripts/fig3_data_needed.py "$R"
+fi
+if has series; then
+  "$PY" -I scripts/series_prepare.py "$D/processed" "$R"                                    # series, test halves, compounds to add
+  "$PY" -I scripts/series_train.py "$R/series" "$R/training_pool.parquet"                   # 63 retrains; see the script for parallel workers
+  "$PY" -I scripts/series_score.py "$R/series"
+  "$PY" -I scripts/fig4_adding_compounds.py "$R"
 fi
 echo "done"
