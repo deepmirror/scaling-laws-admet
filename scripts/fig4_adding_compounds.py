@@ -14,6 +14,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import style
+
 R = sys.argv[1]
 c = pd.read_csv(R + "/series/cells.csv")
 r = c[(c.bin != "none") & c.low].copy()
@@ -24,8 +28,7 @@ r = r[r.b >= 0]
 BINS = [("ge0.7", "0.7 or higher (close analogues)", "#0e3d7e"), ("0.5-0.7", "0.5 to 0.7", "#1b64be"),
         ("0.3-0.5", "0.3 to 0.5", "#338ced"), ("lt0.3", "below 0.3 (unrelated chemistry)", "#84b9f3")]
 base = c[(c.bin == "none") & c.low].rho.mean()
-plt.rcParams.update({"font.family": ["Helvetica Neue", "Arial", "DejaVu Sans"], "font.size": 11,
-                     "axes.spines.top": False, "axes.spines.right": False})
+style.apply()
 fig, ax = plt.subplots(figsize=(9.2, 5.4), dpi=200)
 ax.axhline(0.5, color="#666666", lw=1, ls=(0, (4, 3)))
 ax.text(-0.45, 0.507, "target: 0.5", color="#666666", fontsize=10, va="bottom")
@@ -54,11 +57,7 @@ ax.set_xlim(-0.9, 5.05)
 ax.set_ylim(0.2, 0.75)
 ax.set_xlabel("Measured compounds added to the training data, per series")
 ax.set_ylabel("Ranking accuracy inside the series (Spearman)")
-ax.grid(axis="y", color="#e6e6e6", lw=0.8)
-ax.set_axisbelow(True)
-ax.tick_params(length=0)
-for s in ("left", "bottom"):
-    ax.spines[s].set_color("#bbbbbb")
+style.clean(ax)
 fig.subplots_adjust(right=0.70, left=0.09, top=0.95, bottom=0.12)
 fig.savefig(R + "/fig4_adding_compounds.png")
 pd.DataFrame(out).round(4).to_csv(R + "/fig4_adding_compounds.csv", index=False)

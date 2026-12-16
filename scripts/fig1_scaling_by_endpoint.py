@@ -25,6 +25,10 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from endpoints import ORDER  # noqa: E402
+import style  # noqa: E402
+from style import INK, MUTED, SURF  # noqa: E402
+
+style.apply()
 
 ap = argparse.ArgumentParser()
 ap.add_argument("res")
@@ -45,7 +49,6 @@ SETS = {"chembl_random": ("ChEMBL before 2023, held out at random (reference)", 
         "asap_polaris": ("ASAP", "#6250d6", "^", 1.9, "-"),
         "openadmet_cyp": ("OpenADMET CYP set", "#c2185b", "v", 1.9, "-"),
         "octant_cyp3a4_preinc": ("Octant (CYP3A4)", "#8d6e00", "P", 1.9, "-")}
-INK, MUTED, GRID, SURF = "#1d1d1b", "#6b6b66", "#e4e4e0", "#fcfcfb"
 
 runs = pd.concat([pd.read_csv(f) for f in glob.glob(f"{R}/runs_shard*.csv")]).drop_duplicates(["endpoint", "test_set", "n", "seed"])
 runs = runs[runs.test_set.isin(SETS)].copy()
@@ -71,7 +74,7 @@ print(t.groupby("label").agg(endpoints=("endpoint", "nunique"), median_pct=("pct
 print(t.pivot_table(index="endpoint", columns="test_set", values="pct_per_10x").reindex(eps)[[k for k in SETS if k in set(t.test_set)]].round(1).to_string())
 pct = t.set_index(["endpoint", "test_set"]).pct_per_10x
 
-fig, axes = plt.subplots(4, 4, figsize=(15, 14.5), sharey=True)
+fig, axes = plt.subplots(4, 4, figsize=(12, 11.4), sharey=True)
 fig.patch.set_facecolor(SURF)
 for ax, ep in zip(axes.flat, eps):
     ax.set_facecolor(SURF)
@@ -88,22 +91,20 @@ for ax, ep in zip(axes.flat, eps):
     ax.set_ylim(*((.08, 1.35) if RANK else (.32, 1.65)))
     nmax = runs.n_fit[runs.n == runs.n.max()].mean()  # largest training set, fitting part (90%)
     ax.set_xticks([1e2, 1e3, 1e4, nmax])
-    ax.set_xticklabels(["100", "1k", "10k", f"{nmax / 1e3:.1f}k"], color=MUTED, fontsize=9)
+    ax.set_xticklabels(["100", "1k", "10k", f"{nmax / 1e3:.1f}k"])
     yt = [.1, .2, .3, .5, .7, 1] if RANK else [.4, .5, .6, .8, 1, 1.25, 1.5]
     ax.set_yticks(yt)
     ax.set_yticklabels([f"{v:g}" for v in yt])
     ax.minorticks_off()
-    ax.grid(color=GRID, lw=.8)
+    style.clean(ax, grid="both")
     ax.get_xgridlines()[-1].set_visible(False)  # label the largest size, no gridline
-    ax.tick_params(colors=MUTED, length=0, labelsize=9)
-    for sp in ax.spines.values():
-        sp.set_visible(False)
+    ax.tick_params(labelsize=9.5)
     ax.set_title(NAMES[ep], loc="left", fontsize=11, color=INK, fontweight="bold")
 for i, ax in enumerate(axes.flat):
     if i >= len(eps):
         ax.axis("off")
 for ax in axes[:, 0]:
-    ax.set_ylabel("ranking error (1 − Spearman)" if RANK else "error / error of guessing the average", color=MUTED, fontsize=9.5)
+    ax.set_ylabel("Ranking error (1 − Spearman)" if RANK else "Error / error of guessing the average", fontsize=10)
 leg = axes.flat[len(eps)]
 for ts, (label, col, mk, lw, ls) in SETS.items():
     leg.plot([], [], color=col, lw=lw, ls=ls, marker=mk, label=label)
@@ -118,5 +119,5 @@ if args.title:
              f"Both axes logarithmic.",
              fontsize=9.5, color=MUTED, va="top")
 fig.tight_layout(rect=(0, 0, 1, .94 if args.title else 1), h_pad=1.5)
-fig.savefig(f"{R}/fig1_scaling_by_endpoint{SUF}.png", dpi=150, facecolor=SURF)
+fig.savefig(f"{R}/fig1_scaling_by_endpoint{SUF}.png", dpi=style.DPI, facecolor=SURF)
 print("wrote", f"{R}/fig1_scaling_by_endpoint{SUF}.png")

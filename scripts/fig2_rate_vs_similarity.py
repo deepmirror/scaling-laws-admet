@@ -27,6 +27,10 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from endpoints import ORDER  # noqa: E402
+import style  # noqa: E402
+from style import BLUES, INK, MUTED, SURF  # noqa: E402
+
+style.apply()
 
 ap = argparse.ArgumentParser()
 ap.add_argument("res")
@@ -46,7 +50,7 @@ SETS = {"chembl_random": ("ChEMBL before 2023, held out at random", "#a3a39c", "
         "openadmet_cyp": ("OpenADMET CYP set", "#c2185b", "v"),
         "octant_cyp3a4_preinc": ("Octant (CYP3A4)", "#8d6e00", "P")}
 SHORT = {"logd": "LogD", "rlm_clint": "RLM"}
-INK, MUTED, GRID, SURF, BIN = "#1d1d1b", "#6b6b66", "#e4e4e0", "#fcfcfb", "#1d1d1b"
+BIN = BLUES[3]
 
 # ---------- left: one point per test set and endpoint ----------
 rate = pd.read_csv(f"{R}/fig1_scaling_by_endpoint{SUF}.csv").rename(columns={RATE: "rate"})
@@ -99,36 +103,33 @@ print(summ.round(3).to_string(index=False))
 summ = summ[(summ.endpoints >= 5) & (summ.bin_lo < .9)]
 
 # ---------- figure ----------
-fig, (a1, a2) = plt.subplots(1, 2, figsize=(15, 6.6), sharey=True, gridspec_kw=dict(wspace=.06))
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 5.6), sharey=True, gridspec_kw=dict(wspace=.06))
 fig.patch.set_facecolor(SURF)
 for ax in (a1, a2):
     ax.set_facecolor(SURF)
     ax.axhline(0, color=MUTED, lw=.8, ls="--")
     ax.set_xlim(.18, .92)
-    ax.grid(color=GRID, lw=.8)
-    ax.tick_params(colors=MUTED, length=0)
-    for sp in ax.spines.values():
-        sp.set_visible(False)
+    style.clean(ax, grid="both")
 for key, (label, col, mk) in SETS.items():
     g = pts[pts.test_set == key]
     a1.scatter(g.nn_endpoint, g.rate, s=62, color=col, marker=mk, edgecolor=SURF, linewidth=1.2, label=label, zorder=3)
 for _, r in pts[pts.endpoint.isin(SHORT)].iterrows():
     a1.annotate(SHORT[r.endpoint], (r.nn_endpoint, r.rate), xytext=(5, 3), textcoords="offset points", fontsize=8.5, color=MUTED)
-a1.set_xlabel("similarity of the test set to the training data\n(median nearest-neighbour Tanimoto, Morgan fingerprints)", color=MUTED)
-a1.set_ylabel(("change in ranking error (1 − Spearman)" if RANK else "change in error") + " per 10x training data, %\n(below 0 = more data helps)", color=MUTED)
+a1.set_xlabel("Similarity of the test set to the training data\n(median nearest-neighbour Tanimoto, Morgan fingerprints)")
+a1.set_ylabel(("Change in ranking error (1 − Spearman)" if RANK else "Change in error") + " per 10x training data, %\n(below 0 = more data helps)")
 a1.set_title("One point per test set and endpoint", loc="left", fontsize=11.5, color=INK, fontweight="bold")
 a1.legend(loc="lower left", frameon=False, fontsize=9, labelcolor=INK, ncol=1)
 for ep, g in bins[bins.bin_lo < .9].groupby("endpoint"):
     g = g.sort_values("bin_lo")
     a2.plot(g.bin_lo + .05, g.rate, color=MUTED, lw=.8, alpha=.35, marker="o", ms=3, zorder=1)
-a2.fill_between(summ.bin_lo + .05, summ.q25, summ.q75, color=BIN, alpha=.08, lw=0, zorder=2)
-a2.plot(summ.bin_lo + .05, summ["median"], color=BIN, lw=2.6, marker="o", ms=7, mec=SURF, mew=1.4, zorder=3,
-        label="median over endpoints (band: middle half)")
-a2.plot([], [], color=MUTED, lw=.8, marker="o", ms=3, alpha=.5, label="one endpoint")
+a2.fill_between(summ.bin_lo + .05, summ.q25, summ.q75, color=BIN, alpha=.12, lw=0, zorder=2)
+a2.plot(summ.bin_lo + .05, summ["median"], color=BIN, lw=2, marker="o", ms=6.5, mec=SURF, mew=1.5, zorder=3,
+        label="Median over endpoints (band: middle half)")
+a2.plot([], [], color=MUTED, lw=.8, marker="o", ms=3, alpha=.5, label="One endpoint")
 for _, r in summ.iterrows():
     a2.annotate(f"{int(r.endpoints)} ep", (r.bin_lo + .05, r["median"]), xytext=(0, -13), textcoords="offset points", ha="center",
                 fontsize=7.5, color=MUTED)
-a2.set_xlabel("similarity of a held-out ChEMBL compound to its nearest training compound\n(Tanimoto, Morgan fingerprints; bins of 0.1)", color=MUTED)
+a2.set_xlabel("Similarity of a held-out ChEMBL compound to its nearest training compound\n(Tanimoto, Morgan fingerprints; bins of 0.1)")
 a2.set_title("Held-out ChEMBL compounds, grouped by similarity", loc="left", fontsize=11.5, color=INK, fontweight="bold")
 a2.legend(loc="lower left", frameon=False, fontsize=9, labelcolor=INK)
 if args.title:
@@ -139,5 +140,5 @@ if args.title:
              f"Right: random and 2023+ held-out compounds pooled, {args.minc}+ compounds per bin and endpoint; "
              "bins shown where 5+ endpoints qualify; similarity 0.9 and above left out (near-duplicates).", fontsize=9, color=MUTED, va="top")
 fig.subplots_adjust(left=.075, right=.99, top=.82 if args.title else .93, bottom=.14, wspace=.06)
-fig.savefig(f"{R}/fig2_rate_vs_similarity{SUF}.png", dpi=150, facecolor=SURF)
+fig.savefig(f"{R}/fig2_rate_vs_similarity{SUF}.png", dpi=style.DPI, facecolor=SURF)
 print("wrote", f"{R}/fig2_rate_vs_similarity{SUF}.png")
